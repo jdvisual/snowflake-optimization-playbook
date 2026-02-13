@@ -151,9 +151,87 @@ Prefer 1–2 columns. Over-clustering reduces benefit and increases maintenance.
 
 Use clustering metrics to assess whether keys are helping:
 
+---
+
+## 3. Warehouse Sizing & Cost Control
+
+Warehouse strategy directly impacts both performance and cost. Scaling compute without understanding workload behavior leads to unnecessary spend.
+
+### Core Principle
+
+Increase warehouse size only after confirming the bottleneck is compute-bound — not poor query design or poor partition pruning.
+
+---
+
+### When to Scale Up
+
+Consider increasing warehouse size when:
+
+- Query profile shows CPU saturation
+- Significant spilling occurs despite good pruning
+- Queries are compute-heavy (large joins, aggregations, transformations)
+- Workloads are latency-sensitive
+
+---
+
+### When NOT to Scale
+
+Do not scale warehouse size if:
+
+- Queries are scanning excessive data due to poor filtering
+- SELECT * is used unnecessarily
+- Tables lack proper clustering
+- Join logic is inefficient
+- Query logic can be optimized first
+
+Scaling bad SQL just makes bad SQL expensive.
+
+---
+
+### Multi-Cluster Warehouses
+
+Use multi-cluster when:
+
+- Concurrency is the bottleneck
+- Many users are running simultaneous queries
+- BI workloads overlap with transformation workloads
+
+Avoid multi-cluster for batch-only environments with predictable scheduling.
+
+---
+
+### Cost Governance Best Practices
+
+- Enable auto-suspend (60 seconds recommended for most workloads)
+- Enable auto-resume
+- Separate warehouses by workload type:
+  - ETL
+  - BI
+  - Ad hoc
+  - Data science
+- Monitor warehouse credit usage daily
+
+---
+
+### Monitor Credit Usage
+
+```sql
+SELECT
+    warehouse_name,
+    SUM(credits_used) AS total_credits
+FROM SNOWFLAKE.ACCOUNT_USAGE.WAREHOUSE_METERING_HISTORY
+WHERE start_time >= DATEADD(day, -7, CURRENT_TIMESTAMP())
+GROUP BY warehouse_name
+ORDER BY total_credits DESC;
+
+
+
+
+So it becomes:
+
+```md
 ```sql
 SELECT
   SYSTEM$CLUSTERING_INFORMATION('MY_DB.MY_SCHEMA.MY_TABLE', '(service_date, client_id)') AS clustering_info;
-
 
  
